@@ -9,7 +9,7 @@ local methods = {}
 local function noop() end
 function NewFrame(name, parent)
  local f = {name=name, parent=parent, shown=true, scripts={}, hooks={}}
- setmetatable(f, {__index=function(_, key) return methods[key] or noop end})
+ setmetatable(f, {__index=function(_, key) if key=='spellBookItemInfo' or key=='Button' or key=='isUnlearned' or key=='isOffSpec' then return nil end; return methods[key] or noop end})
  if name then _G[name]=f end
  table.insert(frames, f)
  return f
@@ -25,8 +25,24 @@ function methods:SetText(t) self.textValue=t end
 function methods:SetSize(w,h) self.width=w; self.height=h end
 function methods:SetHeight(h) self.height=h end
 function methods:GetFrameLevel() return 1 end
+function methods:SetPoint(...) self.point = {...} end
+function methods:SetBackdropColor(...) self.backdropColor = {...} end
+function methods:GetChildren()
+ local found = {}
+ for _, f in ipairs(frames) do if rawget(f,'parent')==self then table.insert(found,f) end end
+ return table.unpack(found)
+end
+function methods:GetName() return rawget(self,'name') end
+function methods:IsVisible() return self:IsShown() end
+function methods:RegisterEvent(event)
+ self.events = rawget(self,'events') or {}
+ self.events[event] = true
+end
 function methods:SetScript(k,v) self.scripts[k]=v end
-function methods:HookScript(k,v) self.hooks[k]=v end
+function methods:HookScript(k,v)
+ local old=self.hooks[k]
+ self.hooks[k]=old and function(...) old(...); v(...) end or v
+end
 function methods:Show()
  local changed=not self.shown; self.shown=true
  if changed then if self.scripts.OnShow then self.scripts.OnShow(self) end; if self.hooks.OnShow then self.hooks.OnShow(self) end end
@@ -76,7 +92,7 @@ EUI_ClassicSpellbook.spells[2].passive=false
 EUI_ClassicSpellbook.tabs={NewFrame(nil,EUI_ClassicSpellbook)}
 ''')
 shared = lua.table()
-lua.execute('pendingTimers={}; C_Timer.After=function(_, fn) table.insert(pendingTimers,fn) end')
+lua.execute('pendingTimers={}; C_Timer.After=function(delay, fn) if delay==1 then fn() else table.insert(pendingTimers,fn) end end')
 source = (Path(__file__).resolve().parent.parent / 'Companion.lua').read_text()
 loader = lua.execute('return function(...)\n' + source + '\nend')
 loader('CliqueSpellbookCompanion', shared)
@@ -222,7 +238,7 @@ local c = CliqueSpellbookCompanion
 local db = CliqueSpellbookCompanionDB
 local events
 for _,f in ipairs(frames) do
- if f.scripts.OnEvent and not rawget(f,'original') then events=f; break end
+ if f.scripts.OnEvent and rawget(f,'events') and f.events.PLAYER_ENTERING_WORLD then events=f; break end
 end
 assert(events)
 local function flush()
@@ -272,3 +288,41 @@ c.ui.news.scripts.OnClick()
 assert(popup:IsShown(), 'Panel button must reopen the notice')
 ''')
 print('Passed: first-update notice, dismissal, repeat suppression, next-version notice, persistent opt-out, manual reopening, opt-in restoration, and combat deferral.')
+
+lua.execute(r"""
+local book = NewFrame('NativeTestBook', UIParent)
+PlayerSpellsFrame = {SpellBookFrame=book}
+Enum.SpellBookItemType = {Spell=1}
+local row = NewFrame(nil,book)
+row.Button=NewFrame(nil,row)
+row.spellBank=Enum.SpellBookSpellBank.Player
+row.slotIndex=1
+row.spellBookItemInfo={itemType=1,spellID=774}
+for _,f in ipairs(frames) do
+ if f.scripts.OnEvent and rawget(f,'events') and f.events.ADDON_LOADED then
+  f.scripts.OnEvent(f,'ADDON_LOADED','Blizzard_PlayerSpells')
+  break
+ end
+end
+local list, bind, panel
+for _,f in ipairs(frames) do
+ if rawget(f,'parent')==book and f.textValue=='Bindings' then list=f end
+ if f.textValue=='Clique - Spellbook Bindings' and f.parent.parent.parent.parent==book then panel=f.parent end
+end
+assert(list and list.point[1]=='BOTTOMLEFT' and list.point[2]==book, 'Native Bindings button must stay clear of search')
+assert(panel and panel.backdropColor[4]==1, 'Binding list must cover world text beneath it')
+for _,f in ipairs(frames) do
+ if rawget(f,'parent')==panel and f.textValue=='Bind spells' then bind=f end
+end
+assert(bind and bind:IsShown())
+bind.scripts.OnClick()
+local capture
+for _,f in ipairs(frames) do if rawget(f,'original')==row then capture=f end end
+assert(capture and capture:IsShown(), 'Native spell must be bindable')
+capture.scripts.OnClick(capture,'BUTTON5')
+local added=Clique.bindings[#Clique.bindings]
+assert(added.spell=='Rejuvenation' and added.key=='BUTTON5')
+bind.scripts.OnClick()
+assert(not capture:IsShown(), 'Viewer must not capture native spell clicks')
+""")
+print('Passed: native spellbook attach, non-overlapping button anchor, opaque bindings panel, and binding-mode capture.')

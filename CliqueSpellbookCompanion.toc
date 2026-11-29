@@ -1,9 +1,10 @@
 ## Interface: 16001
 ## Title: Clique Spellbook Companion
-## Notes: Direct binding from EllesmereUI's classic spellbook, with highest ranks by default.
+## Notes: Direct binding from Blizzard and EllesmereUI spellbooks, with highest ranks by default.
 ## Author: Afoekon
-## Version: 1.2.0
-## Dependencies: Clique, EllesmereUIForeverEssentials
+## Version: 1.3.0
+## Dependencies: Clique
+## OptionalDeps: EllesmereUIForeverEssentials, Blizzard_PlayerSpells
 ## X-License: MIT
 ## IconTexture: Interface\AddOns\CliqueSpellbookCompanion\Icon
 ## SavedVariables: CliqueSpellbookCompanionDB

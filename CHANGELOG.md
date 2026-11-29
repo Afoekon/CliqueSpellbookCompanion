@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0 - 2026-11-29
+
+- Added support for the standard Blizzard spellbook. EllesmereUI is now optional.
+- Moved the standard spellbook's Bindings button away from the search box to the lower-left corner.
+- Made the bindings panel background opaque so game text no longer shows through.
+- Existing Clique bindings and profiles are preserved.
+
 ## 1.2.0 — 2026-11-17
 
 - Right-click a spellbook binding to edit it in Clique or delete that exact binding.

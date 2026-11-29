@@ -1,6 +1,6 @@
 # Clique Spellbook Companion
 
-Direct spellbook binding and a live Clique binding list for **WoW Forever with EllesmereUI's Classic Spellbook**.
+Direct spellbook binding and a live Clique binding list for **WoW Forever with the standard Blizzard spellbook or EllesmereUI's Classic Spellbook**.
 
 By **Afoekon** Â· MIT licensed Â· **Beta**
 
@@ -10,9 +10,9 @@ By **Afoekon** Â· MIT licensed Â· **Beta**
 
 - WoW Forever (interface 16001).
 - [Clique](https://www.curseforge.com/wow/addons/clique), enabled. Developed against v5.1.5-release.
-- EllesmereUI Forever Essentials, enabled, with its **Classic Spellbook** feature switched on.
+- Optional: EllesmereUI Forever Essentials with its **Classic Spellbook** feature switched on.
 
-This currently supports EllesmereUI's replacement spellbook only. It does not add binding support to Blizzard's normal spellbook, and is not tested on Retail, Classic Era, or other clients.
+The standard Blizzard and EllesmereUI Classic spellbooks are both supported on WoW Forever. Retail, Classic Era, and other clients are not supported.
 
 ## Features
 
@@ -27,14 +27,14 @@ This currently supports EllesmereUI's replacement spellbook only. It does not ad
 
 ## Installation
 
-Install Clique and EllesmereUI Forever Essentials separately. Extract the release ZIP so the folder is `Interface/AddOns/CliqueSpellbookCompanion/` and contains `CliqueSpellbookCompanion.toc`. Restart WoW for a new install; `/reload` is sufficient when updating existing files. Enable all three addons and EllesmereUI's Classic Spellbook feature.
+Install Clique separately. EllesmereUI is optional. Extract the release ZIP so the folder is `Interface/AddOns/CliqueSpellbookCompanion/` and contains `CliqueSpellbookCompanion.toc`. Restart WoW for a new install; `/reload` is sufficient when updating existing files. Enable Clique and Clique Spellbook Companion. If you prefer the EllesmereUI layout, also enable EllesmereUI Forever Essentials and its Classic Spellbook feature.
 
 Use the packaged release ZIP for installation. A GitHub source-code download adds an outer directory that you must remove.
 
 ## Usage
 
 1. Open your spellbook with **P**. The binding list opens beside it by default.
-2. Click **Bind spells** or the hand/book tab to enter binding mode.
+2. Click **Bind spells** to enter binding mode. On EllesmereUI you can also use the hand/book tab. The standard spellbook puts **Bindings** in the lower-left corner.
 3. Hover a spell icon and press or click the desired combination.
 4. Click **Stop binding** to keep viewing, or **Done** to close the panel.
 

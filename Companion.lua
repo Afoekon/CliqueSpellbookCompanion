@@ -145,16 +145,38 @@ function menu:Show(owner, addon, binding, refresh, hide)
     end)
 end
 
--- Clique Spellbook Companion 1.2.0 - WoW Forever / EllesmereUI classic spellbook.
+-- Clique Spellbook Companion 1.3.0 - WoW Forever spellbooks.
 -- Copyright (c) 2026 Afoekon. MIT License; see LICENSE.
 -- Only our own frames capture input; the protected spell buttons stay intact.
 local companionName, companion = ...
 _G.CliqueSpellbookCompanion = companion
-companion.version = "1.2.0"
+companion.version = "1.3.0"
 local addon = Clique
 if not addon or not addon.ProjectIsForever or not addon:ProjectIsForever() then return end
 local bank = Enum.SpellBookSpellBank.Player
-local attached
+local attached = {}
+local function BlizzardBook()
+    return _G.PlayerSpellsFrame and _G.PlayerSpellsFrame.SpellBookFrame or _G.SpellBookFrame
+end
+
+local function NativeSpell(row, modern)
+    if not row:IsVisible() then return end
+    local slot, info
+    if modern then
+        if row.spellBank ~= bank or row.isUnlearned or row.isOffSpec then return end
+        slot = row.slotIndex
+        info = row.spellBookItemInfo
+    else
+        if BOOKTYPE_PET and _G.SpellBookFrame.bookType == BOOKTYPE_PET then return end
+        if type(SpellBook_GetSpellBookSlot) ~= "function" then return end
+        slot = SpellBook_GetSpellBookSlot(row)
+        if slot and slot > 0 then info = C_SpellBook.GetSpellBookItemInfo(slot, bank) end
+    end
+    if not slot or not info or info.itemType ~= Enum.SpellBookItemType.Spell or info.isPassive then return end
+    local id = info.spellID or info.actionID
+    if type(id) ~= "number" or id <= 0 then return end
+    return {spellID=id, slot=slot}
+end
 
 local function Settings()
     CliqueSpellbookCompanionDB = CliqueSpellbookCompanionDB or {}
@@ -191,7 +213,9 @@ function companion:ShowWhatsNew(manual)
         body:SetPoint("TOPLEFT", 22, -85)
         body:SetWidth(396)
         body:SetJustifyH("LEFT")
-        body:SetText("|cffffd200Right-click your spellbook binding list|r\n"
+        body:SetText("|cffffd200Blizzard and EllesmereUI spellbooks|r\n"
+            .. "Open your spellbook and use the Bindings button to bind from either layout.\n\n"
+            .. "|cffffd200Right-click your spellbook binding list|r\n"
             .. "Edit a binding in Clique's full editor, or delete the selected binding.\n\n"
             .. "|cffffd200Quick options with radio buttons|r\n"
             .. "Use the arrow submenus to choose where a binding works, which units it applies to, and whether it works in or out of combat.\n\n"
@@ -224,9 +248,11 @@ function companion:ShowWhatsNew(manual)
     return true
 end
 
-local function Attach()
-    local book = EUI_ClassicSpellbook
-    if attached or not book or not book.spells then return attached end
+local function Attach(book, kind)
+    if not book then return end
+    if attached[book] then return attached[book] end
+    if kind == "ellesmere" and not book.spells then return end
+    local native = kind ~= "ellesmere"
     if type(addon.GetCapturedKey) ~= "function" or type(addon.AddBinding) ~= "function"
         or type(addon.FireMessage) ~= "function" or type(addon.ShowBindingConfig) ~= "function"
         or type(addon.GetBindingActionText) ~= "function" or type(addon.GetBindingKeyComboText) ~= "function"
@@ -236,7 +262,6 @@ local function Attach()
     end
     CliqueSpellbookCompanionDB = CliqueSpellbookCompanionDB or { backups = {} }
     CliqueSpellbookCompanionDB.backups = CliqueSpellbookCompanionDB.backups or {}
-    attached = true
     local holder = CreateFrame("Frame", nil, book)
     holder:SetAllPoints(book)
     holder:Hide()
@@ -250,9 +275,10 @@ local function Attach()
     local panel = CreateFrame("Frame", nil, root, "BackdropTemplate")
     panel:SetSize(390, 540)
     panel:SetPoint("TOPLEFT", book, "TOPRIGHT", 16, -15)
+    if native then panel:SetClampedToScreen(true) end
     panel:SetFrameLevel(book:GetFrameLevel() + 20)
-    panel:SetBackdrop({bgFile="Interface\\DialogFrame\\UI-DialogBox-Background", edgeFile="Interface\\Tooltips\\UI-Tooltip-Border", tile=true, tileSize=16, edgeSize=16, insets={left=4,right=4,top=4,bottom=4}})
-    panel:SetBackdropColor(0.08, 0.08, 0.08, 0.98)
+    panel:SetBackdrop({bgFile="Interface\\Buttons\\WHITE8X8", edgeFile="Interface\\Tooltips\\UI-Tooltip-Border", tile=false, edgeSize=16, insets={left=4,right=4,top=4,bottom=4}})
+    panel:SetBackdropColor(0.06, 0.06, 0.06, 1)
     local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     title:SetPoint("TOPLEFT", 16, -16)
     title:SetText("Clique - Spellbook Bindings")
@@ -266,18 +292,18 @@ local function Attach()
             or "Right-click a binding to edit, delete, or change where it works.")
     end
     SetBindingMode(false)
-    local highest = CreateFrame("CheckButton", "CSC_HighestRank", panel, "UICheckButtonTemplate")
+    local highest = CreateFrame("CheckButton", (native and "CSC_BlizzardHighestRank" or "CSC_HighestRank"), panel, "UICheckButtonTemplate")
     highest:SetPoint("TOPLEFT", 10, -80)
     highest:SetChecked(CliqueSpellbookCompanionDB.highestRank ~= false)
-    highest.text = _G["CSC_HighestRankText"] or highest.Text or highest.text
+    highest.text = _G[highest:GetName() .. "Text"] or highest.Text or highest.text
     highest.text:SetText("Always use highest learned rank")
     highest:SetScript("OnClick", function(self)
         CliqueSpellbookCompanionDB.highestRank = not not self:GetChecked()
     end)
-    local autoShow = CreateFrame("CheckButton", "CSC_AutoShowBindings", panel, "UICheckButtonTemplate")
+    local autoShow = CreateFrame("CheckButton", (native and "CSC_BlizzardAutoShowBindings" or "CSC_AutoShowBindings"), panel, "UICheckButtonTemplate")
     autoShow:SetPoint("TOPLEFT", 10, -108)
     autoShow:SetChecked(CliqueSpellbookCompanionDB.showWithSpellbook ~= false)
-    local autoShowText = _G.CSC_AutoShowBindingsText or autoShow.Text or autoShow.text
+    local autoShowText = _G[autoShow:GetName() .. "Text"] or autoShow.Text or autoShow.text
     autoShowText:SetText("Show this list when the spellbook opens")
     autoShow:SetScript("OnClick", function(self)
         CliqueSpellbookCompanionDB.showWithSpellbook = not not self:GetChecked()
@@ -289,7 +315,7 @@ local function Attach()
     local keyHeading = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     keyHeading:SetPoint("TOPRIGHT", -34, -146)
     keyHeading:SetText("Binding")
-    local scroll = CreateFrame("ScrollFrame", "CSC_BindingScroll", panel, "UIPanelScrollFrameTemplate")
+    local scroll = CreateFrame("ScrollFrame", (native and "CSC_BlizzardBindingScroll" or "CSC_BindingScroll"), panel, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 16, -166)
     scroll:SetPoint("BOTTOMRIGHT", -34, 156)
     local content = CreateFrame("Frame", nil, scroll)
@@ -441,23 +467,29 @@ local function Attach()
         addon:Printf("Spellbook: %s", text)
     end
 
-    for _, original in ipairs(book.spells) do
+    local captures = {}
+    local function SpellFrom(capture)
+        if native then return NativeSpell(capture.original, kind == "modern") end
+        return capture.original
+    end
+    local function MakeCapture(original, anchor)
         local capture = CreateFrame("Button", nil, captureHolder)
         capture.original = original
         capture:EnableKeyboard(false)
-        capture:SetAllPoints(original)
+        capture:SetAllPoints(anchor or original)
         capture:SetFrameLevel(panel:GetFrameLevel() + 1)
         capture:RegisterForClicks("AnyUp")
         capture:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
         capture:EnableMouseWheel(true)
-        capture:SetScript("OnClick", function(self, button) SaveSpell(self.original, button) end)
-        capture:SetScript("OnMouseWheel", function(self, delta) SaveSpell(self.original, delta > 0 and "MOUSEWHEELUP" or "MOUSEWHEELDOWN") end)
+        capture:SetScript("OnClick", function(self, button) local spell = SpellFrom(self); if spell then SaveSpell(spell, button) end end)
+        capture:SetScript("OnMouseWheel", function(self, delta) local spell = SpellFrom(self); if spell then SaveSpell(spell, delta > 0 and "MOUSEWHEELUP" or "MOUSEWHEELDOWN") end end)
         capture:SetScript("OnEnter", function(self)
             self:EnableKeyboard(true)
             self:SetPropagateKeyboardInput(false)
-            if original.slot then
+            local spell = SpellFrom(self)
+            if spell and spell.slot then
                 GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                GameTooltip:SetSpellBookItem(original.slot, bank)
+                GameTooltip:SetSpellBookItem(spell.slot, bank)
                 GameTooltip:AddLine("Clique: click or press a key to bind", 0, 1, 0)
                 GameTooltip:Show()
             end
@@ -472,7 +504,49 @@ local function Attach()
                 return
             end
             self:SetPropagateKeyboardInput(false)
-            SaveSpell(self.original, key)
+            local spell = SpellFrom(self)
+            if spell then SaveSpell(spell, key) end
+        end)
+        return capture
+    end
+
+    if not native then
+        for _, original in ipairs(book.spells) do MakeCapture(original) end
+    else
+        local function RefreshNative()
+            if InCombatLockdown() then return end
+            local seen = {}
+            local function AddRow(row, anchor)
+                seen[row] = true
+                if NativeSpell(row, kind == "modern") then
+                    if not captures[row] then captures[row] = MakeCapture(row, anchor) end
+                    captures[row]:Show()
+                elseif captures[row] then captures[row]:Hide() end
+            end
+            local function Walk(parent)
+                for _, child in ipairs({parent:GetChildren()}) do
+                    if child ~= holder and child:IsVisible() then
+                        if child.spellBookItemInfo and child.Button then AddRow(child, child.Button)
+                        elseif child.GetChildren then Walk(child) end
+                    end
+                end
+            end
+            if kind == "modern" then Walk(book)
+            else
+                for i = 1, _G.SPELLS_PER_PAGE or 12 do
+                    local row = _G["SpellButton" .. i]
+                    if row then AddRow(row, row) end
+                end
+            end
+            for row, capture in pairs(captures) do
+                if not seen[row] then capture:Hide() end
+            end
+        end
+        local since = 0
+        captureHolder:HookScript("OnShow", RefreshNative)
+        captureHolder:SetScript("OnUpdate", function(_, delta)
+            since = since + delta
+            if since >= 0.10 then since = 0; RefreshNative() end
         end)
     end
 
@@ -536,9 +610,10 @@ local function Attach()
     captureHolder:HookScript("OnHide", function() bindButton:SetText("Bind spells") end)
     holder:HookScript("OnHide", function() SetBindingMode(false) end)
 
-    local listButton = CreateFrame("Button", "CSC_ShowBindingsButton", book, "UIPanelButtonTemplate")
+    local listButton = CreateFrame("Button", (not native and "CSC_ShowBindingsButton" or nil), book, "UIPanelButtonTemplate")
     listButton:SetSize(104, 23)
-    listButton:SetPoint("BOTTOM", book, "BOTTOM", -14, 72)
+    if native then listButton:SetPoint("BOTTOMLEFT", book, "BOTTOMLEFT", 34, 48)
+    else listButton:SetPoint("BOTTOM", book, "BOTTOM", -14, 72) end
     listButton:SetText("Bindings")
     listButton:SetScript("OnClick", function()
         if InCombatLockdown() then return end
@@ -546,16 +621,17 @@ local function Attach()
         holder:SetShown(not holder:IsShown())
     end)
 
-    local tab = CreateFrame("Button", "CSC_SpellbookTab", book)
-    tab:SetSize(32, 32)
+    local tab = not native and CreateFrame("Button", "CSC_SpellbookTab", book)
+    if tab then tab:SetSize(32, 32) end
     local function PlaceTab()
-        if InCombatLockdown() then return end
+        if not tab or InCombatLockdown() then return end
         tab:ClearAllPoints()
         local last = book.tabs and book.tabs[#book.tabs]
         if last then tab:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -17)
         else tab:SetPoint("TOPLEFT", book, "TOPRIGHT", -32, -212) end
     end
     PlaceTab()
+    if tab then
     tab:SetNormalTexture("Interface\\AddOns\\CliqueSpellbookCompanion\\Icon")
     tab:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
     tab:SetScript("OnClick", function()
@@ -570,6 +646,7 @@ local function Attach()
         GameTooltip:Show()
     end)
     tab:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    end
     book:HookScript("OnShow", function()
         PlaceTab()
         if not InCombatLockdown() and CliqueSpellbookCompanionDB.showWithSpellbook ~= false then
@@ -581,14 +658,14 @@ local function Attach()
     local combat = CreateFrame("Frame")
     combat:RegisterEvent("PLAYER_REGEN_DISABLED")
     combat:SetScript("OnEvent", function() holder:Hide() end)
-    companion.ui = {holder=holder, highest=highest, convert=convert, tab=tab,
+    local ui = {holder=holder, highest=highest, convert=convert, tab=tab,
         listButton=listButton, news=news, refresh=RefreshBindings, setBindingMode=SetBindingMode}
     if book:IsShown() and CliqueSpellbookCompanionDB.showWithSpellbook ~= false then holder:Show() end
-    return true
+    ui.book = book
+    attached[book] = ui
+    if not native then companion.ui = ui end
+    return ui
 end
-
--- Retry while login finishes or the classic spellbook is created.
-local timer
 local newsPending, enteredWorld = false, false
 local function QueueNews()
     if not enteredWorld or newsPending then return end
@@ -602,29 +679,20 @@ local function QueueNews()
     end)
 end
 local function Start()
-    if attached then QueueNews(); return end
-    if not InCombatLockdown() and Attach() then QueueNews(); return end
-    if not timer then
-        local attempts = 0
-        timer = C_Timer.NewTicker(1, function(ticker)
-            attempts = attempts + 1
-            if not InCombatLockdown() and Attach() then
-                ticker:Cancel()
-                timer = nil
-                QueueNews()
-            elseif attempts >= 120 then
-                ticker:Cancel()
-                timer = nil
-            end
-        end)
-    end
+    if InCombatLockdown() then return end
+    Attach(_G.EUI_ClassicSpellbook, "ellesmere")
+    local book = BlizzardBook()
+    Attach(book, book == _G.SpellBookFrame and "legacy" or "modern")
+    if next(attached) then QueueNews() end
 end
 local events = CreateFrame("Frame")
+events:RegisterEvent("ADDON_LOADED")
 events:RegisterEvent("PLAYER_LOGIN")
 events:RegisterEvent("PLAYER_ENTERING_WORLD")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
 events:RegisterEvent("PLAYER_REGEN_DISABLED")
-events:SetScript("OnEvent", function(_, event)
+events:SetScript("OnEvent", function(_, event, name)
+    if event == "ADDON_LOADED" and name ~= "Blizzard_PlayerSpells" and name ~= "EllesmereUIForeverEssentials" then return end
     if event == "PLAYER_REGEN_DISABLED" then
         local frame = companion.whatsNewFrame
         if frame and frame:IsShown() then
@@ -634,6 +702,9 @@ events:SetScript("OnEvent", function(_, event)
     else
         if event == "PLAYER_ENTERING_WORLD" then enteredWorld = true end
         Start()
+        if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" or event == "ADDON_LOADED" then
+            C_Timer.After(1, Start)
+        end
     end
 end)
 SLASH_CLIQUESPELLBOOKCOMPANION1 = "/csc"
@@ -647,18 +718,20 @@ SlashCmdList.CLIQUESPELLBOOKCOMPANION = function(msg)
         print("Clique Spellbook Companion " .. companion.version)
         print("Clique: " .. tostring(get("Clique", "Version")))
         print("EllesmereUI Forever Essentials: " .. tostring(get("EllesmereUIForeverEssentials", "Version")))
-        print("Spellbook attached: " .. tostring(not not attached))
+        print("Ellesmere spellbook attached: " .. tostring(not not companion.ui))
+        print("Blizzard spellbook attached: " .. tostring(not not attached[BlizzardBook()]))
         if companion.problem then print(companion.problem) end
         return
     end
     if InCombatLockdown() then print("Finish combat before binding spells."); return end
     Start()
-    if companion.ui then
-        EUI_ClassicSpellbook:Show()
-        companion.ui.holder:Show()
-        companion.ui.setBindingMode(true)
-    else
-        print(companion.problem or "Enable EllesmereUI's Classic Spellbook, open it with P, then try /csc again.")
+    for book, ui in pairs(attached) do
+        if book:IsVisible() then
+            ui.holder:Show()
+            ui.setBindingMode(true)
+            return
+        end
     end
+    print(companion.problem or "Open your spellbook with P, then use /csc to bind spells.")
 end
 if IsLoggedIn() then Start() end
